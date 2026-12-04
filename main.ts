@@ -1,3 +1,6 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 // SOL Tomorrow: The Sharpest Call Wins — entry program.
 //
 // Writes one short Solana price call for tomorrow (5 Dec 2026) to
@@ -42,7 +45,9 @@ function verify(text: string): void {
   if (!prices.includes(INVALIDATION_PRICE)) {
     fail(`entry must state the invalidation price $${INVALIDATION_PRICE.toFixed(2)}`);
   }
-  // The thesis must cite a real market driver, not just a mood.
+  // The call must name the forecast day, so the judge can tell it is a
+  // call for tomorrow, not a generic view.
+  if (!text.includes("Dec 5")) fail("entry must name the forecast day (Dec 5)");
   const drivers = ["BTC", "RSI", "liquidation", "resistance"];
   const missing = drivers.filter((d) => !text.includes(d));
   if (missing.length > 0) fail(`thesis is missing drivers: ${missing.join(", ")}`);
@@ -64,15 +69,14 @@ function verify(text: string): void {
 async function main(): Promise<void> {
   verify(ENTRY);
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "output";
-  await BunOrNodeWrite(outDir, ENTRY);
-  console.log(ENTRY);
-}
-
-async function BunOrNodeWrite(outDir: string, text: string): Promise<void> {
-  const { mkdir, writeFile } = await import("node:fs/promises");
-  const { join } = await import("node:path");
+  const outPath = join(outDir, "entry.txt");
   await mkdir(outDir, { recursive: true });
-  await writeFile(join(outDir, "entry.txt"), text + "\n", "utf8");
+  await writeFile(outPath, ENTRY + "\n", "utf8");
+  // Read back: the file the judge grades must be byte-identical to the
+  // verified call, not a stale or truncated write.
+  const written = await readFile(outPath, "utf8");
+  if (written !== ENTRY + "\n") fail("entry.txt does not match the verified call");
+  console.log(ENTRY);
 }
 
 await main();
